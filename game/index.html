@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Deep — a maze of stone and light</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8F%AE%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 50% 30%, #1b2148 0%, #0b0e26 55%, #05071a 100%);
+    color: #f3ead2;
+    font-family: Georgia, 'Times New Roman', serif;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  #stage { position: relative; width: min(100vw, 160vh); aspect-ratio: 1280 / 800; }
+  canvas { width: 100%; height: 100%; display: block; border-radius: 10px;
+           box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 0 1px rgba(255,196,96,.18); }
+  .overlay {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(700px 420px at 38% 52%, rgba(10,12,34,.18), rgba(6,8,26,.78) 78%);
+    border-radius: 10px; padding: 4%;
+  }
+  .overlay.hidden { display: none; }
+  .kicker { letter-spacing: .42em; font-size: clamp(10px, 1.4vw, 15px); color: #ffc460;
+            text-transform: uppercase; margin-bottom: .6em; }
+  h1 { font-size: clamp(44px, 8.5vw, 104px); line-height: .95; letter-spacing: .04em;
+       color: #fff3d6; text-shadow: 0 0 34px rgba(255,170,60,.55), 0 4px 0 #2a1c08; }
+  h1 .deep { color: #57e6c9; text-shadow: 0 0 34px rgba(60,230,200,.5), 0 4px 0 #06302a; }
+  .tag { margin-top: .8em; font-size: clamp(14px, 2vw, 21px); font-style: italic; color: #d9d2f2; }
+  .controls { margin-top: 1.4em; font-size: clamp(12px, 1.6vw, 17px); line-height: 1.75; color: #cfc8ee; }
+  .controls b { color: #ffc460; font-family: 'Courier New', monospace; }
+  .row { display: flex; gap: .6em; margin-top: 1.5em; flex-wrap: wrap; justify-content: center; }
+  button {
+    font-family: inherit; cursor: pointer; border-radius: 999px;
+    border: 1px solid rgba(255,196,96,.55); background: rgba(24,20,52,.85);
+    color: #ffe9bb; padding: .55em 1.15em; font-size: clamp(13px, 1.7vw, 18px);
+    transition: transform .12s, background .12s, box-shadow .12s;
+  }
+  button:hover, button:focus-visible { background: rgba(84,54,16,.9); transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(255,170,60,.35); outline: none; }
+  button.big { background: linear-gradient(180deg, #ffb84d, #e07f1f); color: #2a1602;
+    font-weight: bold; border-color: #ffd98a; padding: .7em 1.9em; }
+  button.sel { background: rgba(20,90,80,.9); border-color: #57e6c9; color: #d8fff4; }
+  .lvl-label { margin-top: 1.6em; font-size: clamp(11px,1.4vw,14px); letter-spacing: .3em;
+    text-transform: uppercase; color: #9d94c9; }
+  #winStats { margin-top: .7em; font-size: clamp(16px, 2.4vw, 26px); line-height: 1.6; color: #ffe9bb; }
+  #winStars { font-size: clamp(34px, 5vw, 58px); color: #ffc460; letter-spacing: .18em;
+    text-shadow: 0 0 26px rgba(255,180,60,.7); }
+  h2 { font-size: clamp(36px, 6.5vw, 76px); color: #d8fff4;
+       text-shadow: 0 0 34px rgba(60,230,200,.55); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="800" aria-label="Lantern Deep maze game"></canvas>
+
+  <div id="title" class="overlay">
+    <div class="kicker">A maze of stone &amp; light</div>
+    <h1>LANTERN <span class="deep">DEEP</span></h1>
+    <p class="tag">Carry your little flame through five sleeping labyrinths.<br>
+       Find the keys, gather the gems, and slip out through the teal door.</p>
+    <p class="controls">
+      <b>W A S D</b> / <b>← ↑ ↓ →</b> walk &nbsp;·&nbsp; <b>Click</b> a corridor to stroll there<br>
+      <b>H</b> hint &nbsp;·&nbsp; <b>R</b> restart &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> mute &nbsp;·&nbsp; <b>L</b> lantern dim
+    </p>
+    <div class="row"><button id="startBtn" class="big">▶ &nbsp;Light the lantern</button></div>
+    <div class="lvl-label">Choose a depth</div>
+    <div class="row" id="levelRow"></div>
+  </div>
+
+  <div id="win" class="overlay hidden">
+    <div class="kicker">The door sighs open</div>
+    <h2 id="winTitle">You found the way out!</h2>
+    <div id="winStars">★★★</div>
+    <p id="winStats"></p>
+    <div class="row">
+      <button id="nextBtn" class="big">Next depth ▸</button>
+      <button id="againBtn">Walk it again</button>
+      <button id="menuBtn">Title</button>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="kicker">The flame holds its breath</div>
+    <h2>Paused</h2>
+    <p class="controls">Press <b>P</b> to keep walking.</p>
+    <div class="row"><button id="resumeBtn" class="big">Resume</button></div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
